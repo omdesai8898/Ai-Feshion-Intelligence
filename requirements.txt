@@ -1,0 +1,12 @@
+torch>=2.0.0
+torchvision>=0.15.0
+transformers>=4.30.0
+streamlit>=1.30.0
+faiss-cpu>=1.7.4
+scikit-learn>=1.2.0
+pandas>=2.0.0
+numpy>=1.24.0
+pillow>=10.0.0
+kagglehub>=0.2.0
+pypdf>=3.9.0
+pyarrow>=14.0.0

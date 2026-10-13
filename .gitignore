@@ -1,0 +1,28 @@
+# Python & Bytecode
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+
+# Virtual Environments
+venv/
+env/
+ENV/
+.venv/
+
+# Jupyter Notebook Checkpoints
+.ipynb_checkpoints/
+*/.ipynb_checkpoints/*
+
+# System & OS Files
+.DS_Store
+Thumbs.db
+desktop.ini
+*.log
+
+# Large Dataset Caches & Weights
+*.archive
+cache/*.npy
+cache/*.faiss
+data/images/
