@@ -108,7 +108,14 @@ d:\CV OEP\
    ```
    http://localhost:8501
    ```
-*(The precomputed FAISS vector index of 18,048 fashion products is included in `cache/` and loads instantly without re-embedding.)*
+*(The precomputed FAISS vector index of 18,048 fashion products is included in `cache/` and loads instantly. Curated sample images will display automatically.)*
+
+### 📸 Optional: Download Full 44,441 Image Dataset (~600 MB)
+To view exact individual photos for all 18,048 items instead of curated category samples, run:
+```bash
+python download_images.py
+```
+*(Or click the **"📥 Download Full Images"** button directly inside the Streamlit app sidebar).*
 
 ---
 

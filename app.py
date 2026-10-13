@@ -189,6 +189,63 @@ DATA_DIR = os.path.join(BASE_DIR, "data")
 CACHE_DIR = os.path.join(BASE_DIR, "cache")
 SAMPLES_DIR = os.path.join(BASE_DIR, "samples")
 
+CATEGORY_SAMPLE_MAP = {
+    "dress": "dress_red_elegant.jpg",
+    "kurta": "dress_red_elegant.jpg",
+    "gown": "dress_red_elegant.jpg",
+    "saree": "dress_red_elegant.jpg",
+    "shirt": "shirt_blue_casual.jpg",
+    "top": "shirt_blue_casual.jpg",
+    "tshirt": "tshirt_white.jpg",
+    "t-shirt": "tshirt_white.jpg",
+    "jean": "jeans_blue_denim.jpg",
+    "trouser": "jeans_blue_denim.jpg",
+    "pant": "jeans_blue_denim.jpg",
+    "track": "jeans_blue_denim.jpg",
+    "shoe": "shoes_sports_sneaker.jpg",
+    "sneaker": "shoes_sports_sneaker.jpg",
+    "heel": "shoes_sports_sneaker.jpg",
+    "flat": "shoes_sports_sneaker.jpg",
+    "sandal": "shoes_sports_sneaker.jpg",
+    "flip": "shoes_sports_sneaker.jpg",
+    "watch": "watch_luxury.jpg",
+    "jacket": "jacket_leather.jpg",
+    "blazer": "jacket_leather.jpg",
+    "coat": "jacket_leather.jpg",
+    "sweater": "jacket_leather.jpg",
+    "bag": "handbag_leather.jpg",
+    "handbag": "handbag_leather.jpg",
+    "clutch": "handbag_leather.jpg",
+    "backpack": "handbag_leather.jpg",
+    "wallet": "handbag_leather.jpg",
+    "cap": "cap_baseball.jpg",
+    "hat": "cap_baseball.jpg",
+    "sunglass": "sunglasses_black.jpg",
+    "eyewear": "sunglasses_black.jpg",
+}
+
+def get_product_display_image(img_path: Optional[str] = None, product_type: str = "", target_size=(240, 300)):
+    """Return enhanced image if path exists, or fallback to curated sample image for category."""
+    if img_path and os.path.exists(img_path):
+        enhanced = enhance_image(img_path, target_size=target_size)
+        return (enhanced or img_path), True
+        
+    # Fallback to category sample from samples/
+    p_lower = (product_type or "").lower()
+    for key, filename in CATEGORY_SAMPLE_MAP.items():
+        if key in p_lower:
+            sample_p = os.path.join(SAMPLES_DIR, filename)
+            if os.path.exists(sample_p):
+                enhanced_sample = enhance_image(sample_p, target_size=target_size)
+                return (enhanced_sample or sample_p), False
+                
+    # Generic fallback sample
+    default_sample = os.path.join(SAMPLES_DIR, "shirt_blue_casual.jpg")
+    if os.path.exists(default_sample):
+        return (enhance_image(default_sample, target_size=target_size) or default_sample), False
+        
+    return None, False
+
 # -----------------------------------------------------------------------------
 # Dataset & Model Initialization (Cached via st.cache_resource)
 # -----------------------------------------------------------------------------
@@ -204,14 +261,16 @@ def get_engine():
     possible_dirs = [
         os.path.join(user_home, ".cache", "kagglehub", "datasets", "paramaggarwal", "fashion-product-images-small", "versions", "1", "images"),
         os.path.join(user_home, ".cache", "kagglehub", "datasets", "paramaggarwal", "fashion-product-images-small", "versions", "1", "myntradataset", "images"),
-        os.path.join(DATA_DIR, "images"),
-        SAMPLES_DIR
+        os.path.join(DATA_DIR, "images")
     ]
     active_img_dir = None
     for d in possible_dirs:
         if os.path.exists(d):
-            active_img_dir = d
-            break
+            # Check if directory actually has .jpg files
+            jpg_files = [f for f in os.listdir(d)[:10] if f.lower().endswith(".jpg")]
+            if jpg_files:
+                active_img_dir = d
+                break
             
     # Load index from cache first (loads all 18,048 precomputed items instantly)
     try:
@@ -276,6 +335,30 @@ with st.sidebar:
     
     if engine.unique_catalog is not None:
         st.metric("Unique Catalog Items", f"{len(engine.unique_catalog):,}")
+        
+    # Check if real 44k dataset images exist locally
+    has_full_images = False
+    if engine.df_catalog is not None and "image_path" in engine.df_catalog.columns:
+        for p in engine.df_catalog["image_path"].head(10):
+            if p and os.path.exists(p):
+                has_full_images = True
+                break
+                
+    if has_full_images:
+        st.success("🖼️ Full Product Images: Connected")
+    else:
+        st.info("🖼️ Display: Curated Sample Visuals")
+        st.caption("Full 44k dataset (~600MB) not downloaded yet.")
+        if st.button("📥 Download Full Images (KaggleHub)", use_container_width=True):
+            with st.spinner("Downloading 44k fashion images via kagglehub... Please wait..."):
+                try:
+                    import kagglehub
+                    dl_path = kagglehub.dataset_download("paramaggarwal/fashion-product-images-small")
+                    st.success("Downloaded successfully! Reloading...")
+                    st.cache_resource.clear()
+                    st.rerun()
+                except Exception as e:
+                    st.error(f"Download error: {e}")
     
     if st.button("🔄 Reload Index / Refresh Cache", use_container_width=True):
         st.cache_resource.clear()
@@ -420,11 +503,9 @@ if selected_mode == "📸 Live Camera & Gallery Analyzer":
                     p_name = p.get("productDisplayName", p.get("product_type", "Product"))
                     
                     st.markdown('<div class="product-card">', unsafe_allow_html=True)
-                    enhanced_img = enhance_image(img_p, target_size=(240, 300))
-                    if enhanced_img is not None:
-                        st.image(enhanced_img, use_container_width=True)
-                    elif img_p and os.path.exists(img_p):
-                        st.image(img_p, use_container_width=True)
+                    display_img, is_real = get_product_display_image(img_p, p.get("product_type", focus_category))
+                    if display_img is not None:
+                        st.image(display_img, use_container_width=True)
                     else:
                         st.image("https://via.placeholder.com/200x250?text=Product", use_container_width=True)
                         
@@ -463,11 +544,9 @@ if selected_mode == "📸 Live Camera & Gallery Analyzer":
                     m_title = matched.get("productDisplayName", rec_cat)
                     
                     st.markdown('<div class="product-card">', unsafe_allow_html=True)
-                    enhanced_comp = enhance_image(m_path, target_size=(240, 300))
-                    if enhanced_comp is not None:
-                        st.image(enhanced_comp, use_container_width=True)
-                    elif m_path and os.path.exists(m_path):
-                        st.image(m_path, use_container_width=True)
+                    display_comp, is_real = get_product_display_image(m_path, rec_cat)
+                    if display_comp is not None:
+                        st.image(display_comp, use_container_width=True)
                     else:
                         st.image(f"https://via.placeholder.com/200x250?text={rec_cat}", use_container_width=True)
                     st.markdown(f'<div class="product-title" title="{m_title}">{m_title}</div>', unsafe_allow_html=True)
@@ -524,11 +603,9 @@ elif selected_mode == "🔍 Reverse Product Search (Text to Product)":
                     cat = item.get("product_type", "Fashion Item")
                     
                     st.markdown('<div class="product-card">', unsafe_allow_html=True)
-                    enhanced_res = enhance_image(img_path, target_size=(240, 300))
-                    if enhanced_res is not None:
-                        st.image(enhanced_res, use_container_width=True)
-                    elif img_path and os.path.exists(img_path):
-                        st.image(img_path, use_container_width=True)
+                    display_res, is_real = get_product_display_image(img_path, cat)
+                    if display_res is not None:
+                        st.image(display_res, use_container_width=True)
                     else:
                         st.image("https://via.placeholder.com/200x250?text=Product", use_container_width=True)
                         
@@ -581,11 +658,9 @@ elif selected_mode == "🗂️ Unique Catalog & Duplicate Cleaner":
                 with cols[i % 4]:
                     img_p = row.get("image_path")
                     st.markdown('<div class="product-card">', unsafe_allow_html=True)
-                    enhanced_dup = enhance_image(img_p, target_size=(240, 300))
-                    if enhanced_dup is not None:
-                        st.image(enhanced_dup, use_container_width=True)
-                    elif img_p and os.path.exists(img_p):
-                        st.image(img_p, use_container_width=True)
+                    display_dup, is_real = get_product_display_image(img_p, row.get("product_type", ""))
+                    if display_dup is not None:
+                        st.image(display_dup, use_container_width=True)
                     else:
                         st.image("https://via.placeholder.com/200x250?text=Duplicate", use_container_width=True)
                     st.caption(f"ID: {row['id']} | {row.get('productDisplayName', '')}")
