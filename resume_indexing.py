@@ -24,14 +24,19 @@ def safe_open_rgb(path):
 def main():
     print("=== Resuming Indexing for Complete 44,072 Fashion Catalog ===")
     
-    images_dir = "C:/Users/HP/.cache/kagglehub/datasets/paramaggarwal/fashion-product-images-small/versions/1/images"
-    cache_dir = "d:/CV OEP/cache"
+    base_dir = os.path.dirname(os.path.abspath(__file__))
+    user_home = os.path.expanduser("~")
+    
+    images_dir = os.path.join(user_home, ".cache", "kagglehub", "datasets", "paramaggarwal", "fashion-product-images-small", "versions", "1", "images")
+    if not os.path.exists(images_dir):
+        images_dir = os.path.join(base_dir, "data", "images")
+    cache_dir = os.path.join(base_dir, "cache")
     
     cache_emb_path = os.path.join(cache_dir, "catalog_embeddings.npy")
     cache_idx_path = os.path.join(cache_dir, "catalog.faiss")
     cache_cat_path = os.path.join(cache_dir, "catalog_metadata.parquet")
     
-    engine = ProductIntelligenceEngine(data_dir="d:/CV OEP/data", cache_dir=cache_dir)
+    engine = ProductIntelligenceEngine(data_dir=os.path.join(base_dir, "data"), cache_dir=cache_dir)
     print("Loading full catalog metadata...")
     df_full = engine.load_catalog_data(images_dir=images_dir, max_sample=None)
     total_target = len(df_full)

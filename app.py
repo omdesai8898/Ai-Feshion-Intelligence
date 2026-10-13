@@ -184,22 +184,28 @@ CUSTOM_CSS = """
 """
 st.markdown(CUSTOM_CSS, unsafe_allow_html=True)
 
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+DATA_DIR = os.path.join(BASE_DIR, "data")
+CACHE_DIR = os.path.join(BASE_DIR, "cache")
+SAMPLES_DIR = os.path.join(BASE_DIR, "samples")
+
 # -----------------------------------------------------------------------------
 # Dataset & Model Initialization (Cached via st.cache_resource)
 # -----------------------------------------------------------------------------
 @st.cache_resource(show_spinner="Initializing AI Engine & Loading Knowledge Base...")
 def get_engine():
     engine = ProductIntelligenceEngine(
-        data_dir="d:/CV OEP/data",
-        cache_dir="d:/CV OEP/cache"
+        data_dir=DATA_DIR,
+        cache_dir=CACHE_DIR
     )
     
-    # Check for downloaded dataset
+    # Check for downloaded dataset across environments
+    user_home = os.path.expanduser("~")
     possible_dirs = [
-        "C:/Users/HP/.cache/kagglehub/datasets/paramaggarwal/fashion-product-images-small/versions/1/images",
-        "C:/Users/HP/.cache/kagglehub/datasets/paramaggarwal/fashion-product-images-small/versions/1/myntradataset/images",
-        "d:/CV OEP/data/images",
-        "d:/CV OEP/samples"
+        os.path.join(user_home, ".cache", "kagglehub", "datasets", "paramaggarwal", "fashion-product-images-small", "versions", "1", "images"),
+        os.path.join(user_home, ".cache", "kagglehub", "datasets", "paramaggarwal", "fashion-product-images-small", "versions", "1", "myntradataset", "images"),
+        os.path.join(DATA_DIR, "images"),
+        SAMPLES_DIR
     ]
     active_img_dir = None
     for d in possible_dirs:
@@ -209,13 +215,15 @@ def get_engine():
             
     # Load index from cache first (loads all 18,048 precomputed items instantly)
     try:
-        engine.build_or_load_index(force_rebuild=False)
+        engine.build_or_load_index(force_rebuild=False, images_dir=active_img_dir)
         engine.compute_clusters(eps=0.15, min_samples=2)
     except Exception as e:
-        # Fallback to load raw data if cache is absent
+        # Fallback to load raw data or samples if cache is absent
         try:
-            engine.load_catalog_data(images_dir=active_img_dir, max_sample=None)
-            engine.build_or_load_index(force_rebuild=False)
+            fallback_img_dir = active_img_dir or SAMPLES_DIR
+            engine.load_catalog_data(images_dir=fallback_img_dir, max_sample=None)
+            engine.build_or_load_index(force_rebuild=False, images_dir=fallback_img_dir)
+            engine.compute_clusters(eps=0.15, min_samples=2)
         except Exception as err:
             st.warning(f"Note on catalog loading: {err}")
             
@@ -308,7 +316,7 @@ if selected_mode == "📸 Live Camera & Gallery Analyzer":
             input_name = uploaded_file.name
             
     elif input_source == "🛍️ Choose Sample Product":
-        samples_dir = "d:/CV OEP/samples"
+        samples_dir = SAMPLES_DIR
         sample_files = [f for f in os.listdir(samples_dir) if f.endswith(('.jpg', '.png'))] if os.path.exists(samples_dir) else []
         
         if sample_files:

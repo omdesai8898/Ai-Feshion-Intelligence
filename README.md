@@ -91,14 +91,24 @@ d:\CV OEP\
 
 ## 🚀 Running the Application
 
-1. Open a terminal or PowerShell prompt in `d:\CV OEP`:
+1. Clone and open a terminal in the project directory:
+   ```bash
+   git clone https://github.com/omdesai8898/CV-Oep.git
+   cd CV-Oep
+   ```
+2. Install dependencies:
+   ```bash
+   pip install -r requirements.txt
+   ```
+3. Start the application:
    ```bash
    streamlit run app.py
    ```
-2. Open your web browser at:
+4. Open your web browser at:
    ```
    http://localhost:8501
    ```
+*(The precomputed FAISS vector index of 18,048 fashion products is included in `cache/` and loads instantly without re-embedding.)*
 
 ---
 

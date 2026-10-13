@@ -21,11 +21,14 @@ from engine import ProductIntelligenceEngine
 def main():
     print("=== Starting Precomputation for Fashion Product Intelligence System ===")
     
+    base_dir = os.path.dirname(os.path.abspath(__file__))
+    user_home = os.path.expanduser("~")
+    
     # 1. Search for extracted image directory
     possible_roots = [
-        "C:/Users/HP/.cache/kagglehub/datasets/paramaggarwal/fashion-product-images-small",
-        "d:/CV OEP/data",
-        "d:/CV OEP/samples"
+        os.path.join(user_home, ".cache", "kagglehub", "datasets", "paramaggarwal", "fashion-product-images-small"),
+        os.path.join(base_dir, "data"),
+        os.path.join(base_dir, "samples")
     ]
     
     images_dir = None
@@ -40,13 +43,13 @@ def main():
             
     if not images_dir:
         print("Fashion images directory not found yet. Using samples directory as fallback...")
-        images_dir = "d:/CV OEP/samples"
+        images_dir = os.path.join(base_dir, "samples")
         
     print(f"Using images directory: {images_dir}")
     
     engine = ProductIntelligenceEngine(
-        data_dir="d:/CV OEP/data",
-        cache_dir="d:/CV OEP/cache"
+        data_dir=os.path.join(base_dir, "data"),
+        cache_dir=os.path.join(base_dir, "cache")
     )
     
     import argparse

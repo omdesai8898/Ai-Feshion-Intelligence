@@ -100,9 +100,10 @@ def enhance_image(img_input, target_size=(240, 300)) -> Optional[Image.Image]:
 class ProductIntelligenceEngine:
     """Core AI engine managing models, vector indexing, search, and clustering."""
     
-    def __init__(self, data_dir: str = "d:/CV OEP/data", cache_dir: str = "d:/CV OEP/cache"):
-        self.data_dir = data_dir
-        self.cache_dir = cache_dir
+    def __init__(self, data_dir: Optional[str] = None, cache_dir: Optional[str] = None):
+        base_dir = os.path.dirname(os.path.abspath(__file__))
+        self.data_dir = data_dir or os.path.join(base_dir, "data")
+        self.cache_dir = cache_dir or os.path.join(base_dir, "cache")
         os.makedirs(self.cache_dir, exist_ok=True)
         
         self.device = DEVICE
@@ -437,6 +438,29 @@ class ProductIntelligenceEngine:
             # Fallback path placeholder
             df["image_path"] = df["path"]
             
+        # Fallback if no images matched the dataset IDs (e.g. using samples/ directory)
+        if len(df) == 0 and images_dir and os.path.exists(images_dir):
+            sample_files = [f for f in os.listdir(images_dir) if f.lower().endswith(('.jpg', '.jpeg', '.png', '.webp'))]
+            if sample_files:
+                logger.info(f"Using {len(sample_files)} local images from {images_dir} as fallback catalog.")
+                records = []
+                for f in sample_files:
+                    pid = os.path.splitext(f)[0]
+                    records.append({
+                        "id": pid,
+                        "product_type": "Fashion Item",
+                        "articleType": "Fashion Item",
+                        "masterCategory": "Apparel",
+                        "subCategory": "Topwear",
+                        "baseColour": "Various",
+                        "gender": "Unisex",
+                        "usage": "Casual",
+                        "productDisplayName": f.replace("_", " ").replace(".jpg", "").title(),
+                        "image_path": os.path.join(images_dir, f),
+                        "exists": True
+                    })
+                df = pd.DataFrame(records)
+            
         # Limit to max_sample for fast indexing and DBSCAN clustering as per notebooks
         if max_sample and len(df) > max_sample:
             self.df_catalog = df.head(max_sample).copy().reset_index(drop=True)
@@ -445,7 +469,7 @@ class ProductIntelligenceEngine:
             
         return self.df_catalog
 
-    def build_or_load_index(self, force_rebuild: bool = False) -> Tuple[faiss.IndexFlatIP, np.ndarray]:
+    def build_or_load_index(self, force_rebuild: bool = False, images_dir: Optional[str] = None) -> Tuple[faiss.IndexFlatIP, np.ndarray]:
         """Build or load precomputed FAISS vector index and embeddings."""
         cache_emb_path = os.path.join(self.cache_dir, "catalog_embeddings.npy")
         cache_idx_path = os.path.join(self.cache_dir, "catalog.faiss")
@@ -459,6 +483,14 @@ class ProductIntelligenceEngine:
             self.image_embeddings = np.load(cache_emb_path)
             self.faiss_index = faiss.read_index(cache_idx_path)
             self.df_catalog = pd.read_parquet(cache_cat_path)
+            
+            # Dynamically re-link images if local images_dir is available
+            if images_dir and os.path.exists(images_dir):
+                self.dataset_images_dir = images_dir
+                self.df_catalog["image_path"] = self.df_catalog["id"].apply(
+                    lambda pid: os.path.join(images_dir, f"{pid}.jpg")
+                )
+                
             logger.info(f"Loaded {self.faiss_index.ntotal} indexed products from cache.")
             return self.faiss_index, self.image_embeddings
 

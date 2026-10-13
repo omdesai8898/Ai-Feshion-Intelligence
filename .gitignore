@@ -23,6 +23,4 @@ desktop.ini
 
 # Large Dataset Caches & Weights
 *.archive
-cache/*.npy
-cache/*.faiss
 data/images/
